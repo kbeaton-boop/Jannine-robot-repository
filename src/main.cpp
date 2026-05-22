@@ -5,6 +5,10 @@
 MotorGroup leftMotors({1, 9});
 MotorGroup rightMotors({-2, -10});
 
+MotorGroup Intakemotor({8,-3});
+MotorGroup IntakeLiftMotor(-5);
+MotorGroup trayLiftMotor(7);
+
 // --- Drivetrain Configuration ---
 Drivetrain drivetrain(&leftMotors, // left motor group
                       &rightMotors, // right motor group
@@ -51,6 +55,14 @@ void initialize() {
     lcd::set_text(1, "Hello BH Student!");
     lcd::register_btn1_cb(on_center_button);
 
+    //Encoder Limits 
+    IntakeLiftMotor. tare_position();
+    trayLiftMotor. tare_position();
+
+    //Set Brakes
+    intakeLiftMotor.set_break_mode(pros:: E_MOTOR_BREAK_HOLD)
+    trayLiftMotor. set_brake_mode(pros::E_MOTOR_BREAK_HOLD);
+
     // Calibrate the chassis (calibrates the IMU and starts odometry)
     chassis.calibrate(); 
 }
@@ -67,42 +79,66 @@ void autonomous() {}
 void opcontrol() {
     // Thanks to PROS_USE_SIMPLE_NAMES, we can just say CONTROLLER_MASTER
     Controller master(CONTROLLER_MASTER);
-    int driveMode = 0; // 0: Tank, 1: Arcade, 2: Curvature
+   
+//speed limts
+const int INTAKE_SPEED= 127;
+const int ARM_UP_SPEED= 100;
+const int ARM_DOWN_SPEED=70;
+const int TRAY_OUT_SPEED= 50;
+const int TRAY_IN_SPEED= 70;
 
-    // --- Screen UI Initial Setup ---
-    // Print the initial state once before entering the loop
-    lcd::print(1, "Mode: Tank");
+//encoder limits(hard stop)
+const double LIFT_MAX_POS= 3000.0;
+const double TRAY_MAX_POS= 1750.0;
+
 
     while (true) {
-        // --- Toggle modes ---
-        if (master.get_digital_new_press(DIGITAL_R1)) {
-            driveMode = (driveMode + 1) % 3;
-            
-            // ONLY update the screen when the mode actually changes.
-            lcd::print(1, "Mode: %s", 
-                (driveMode == 0 ? "Tank" : driveMode == 1 ? "Arcade" : "Curvature"));
-        }
+        
+   
+       // --- Manual Drive Logic ---
+        int throttle = master.get_analog(ANALOG_LEFT_Y);
+        int turn = master.get_analog(ANALOG_RIGHT_X);
+        
+        chassis.curvature(throttle, turn);
 
         // --- Metric Movement Test (~30cm) ---
         if (master.get_digital_new_press(DIGITAL_X)) {
             chassis.setPose(0, 0, 0);
             chassis.moveToPoint(0, 11.81, 2000);
             chassis.waitUntilDone();
+      
+            //Intake Control
+            if (master.get_digital(DIGITAL_R2)){
+            intakeMotors.move(INTAKE_SPEED);
+            }else if(master.get_digital(DIGITAL_L2)){
+            intakeMotors.move(-INTAKE_SPEED);
+            }else{}
+            intakeMotors.brake();
         }
 
-        // --- Manual Drive Logic ---
-        int leftY = master.get_analog(ANALOG_LEFT_Y);
-        int rightY = master.get_analog(ANALOG_RIGHT_Y);
-        int rightX = master.get_analog(ANALOG_RIGHT_X);
+        //Get Motor Postiions
+        double currentLiftPos= intakeLiftMotor.get_position();
+        double currentTrayPos= TrayliftMototr.get_position();
 
-        if (driveMode == 0) {
-            chassis.tank(leftY, rightY);
-        } 
-        else if (driveMode == 1) {
-            chassis.arcade(leftY, rightX);
-        } 
-        else if (driveMode == 2) {
-            chassis.curvature(leftY, rightX);
+        //Lift Arm
+        if (master.get_digital(DIGITAL_R1) && currentLiftPos < LIFT_MAX_POS){
+            intakeLiftMotor.move(ARM_UP_SPEED);
+        }else if (master.get_digital(DIGITAL_L1) && currentLiftPos > 0){
+                intakeLiftMotor.move(-ARM_DOWN_SPEED);
+        }else if{
+            intakeLiftMotor.brake();
+
+        }
+        
+            
+        //Tray Motor
+        if (master.get_digital(DIGITAL_UP) && currentTrayPos < TRAY_MAX_POS){
+            trayLiftMotor.move(TRAY_OUT_SPEED);
+        }else if (master.get_digital(DIGITAL_DOWN) && currentTrayPos > 0){
+                trayLiftMotor.move(-TRAY_IN_SPEED);
+        }else if{
+            trayLiftMotor.brake();
+
         }
 
         delay(10); 
