@@ -1,13 +1,13 @@
 #include "main.h"
-
+ASSET(path_jerryio_txt)//means path.jerryio_txt
 // --- Motors ---
 // Standard PROS motor groups. (Negative ports reverse the motor)
 MotorGroup leftMotors({1, 9});
 MotorGroup rightMotors({-2, -10});
 
-MotorGroup Intakemotor({8,-3});
-MotorGroup IntakeLiftMotor(-5);
-MotorGroup trayLiftMotor(7);
+MotorGroup intakeMotor({8,-3});
+Motor intakeLiftMotor(-5);
+Motor trayLiftMotor(7);
 
 // --- Drivetrain Configuration ---
 Drivetrain drivetrain(&leftMotors, // left motor group
@@ -56,12 +56,12 @@ void initialize() {
     lcd::register_btn1_cb(on_center_button);
 
     //Encoder Limits 
-    IntakeLiftMotor. tare_position();
+    intakeLiftMotor. tare_position();
     trayLiftMotor. tare_position();
 
     //Set Brakes
-    intakeLiftMotor.set_break_mode(pros:: E_MOTOR_BREAK_HOLD)
-    trayLiftMotor. set_brake_mode(pros::E_MOTOR_BREAK_HOLD);
+    intakeLiftMotor.set_brake_mode(pros::E_MOTOR_BRAKE_HOLD);
+    trayLiftMotor.set_brake_mode(pros::E_MOTOR_BRAKE_HOLD);
 
     // Calibrate the chassis (calibrates the IMU and starts odometry)
     chassis.calibrate(); 
@@ -72,6 +72,18 @@ void disabled() {}
 void competition_initialize() {}
 
 void autonomous() {}
+
+void follow_path(){}
+    // 1. Set Start Position
+    // The X, Y, and Heading must eactly match the start of your JerryIO path!
+    chassis. setPose(0, 0, 0);
+    // 2. Follow the Path
+    // Parameters: (Asset Name, Lookahead Distance, Timeout in miliseconds)
+    chassis.follow(path_txt, 15, 4000);
+
+    //3. Wait for Completion
+    // This prevents the robot from skipping to the next line of code before it finishes driving
+    chassis.waituntildone();
 
 /**
  * Runs the operator control code.
@@ -86,6 +98,28 @@ const int ARM_UP_SPEED= 100;
 const int ARM_DOWN_SPEED=70;
 const int TRAY_OUT_SPEED= 50;
 const int TRAY_IN_SPEED= 70;
+
+
+if (master.get_digital_new_press(DIGITAL_X)) {
+            follow_path();
+        }
+
+chassis.moveToPoint(0, 24, 2000);
+chassis.turnToHeading(90, 2000);. 
+chassis.follow(path_txt, 15, 4000);
+
+// ControllerSettings(kP, kI, kD, windup, smallError, smallErrorTime, largeError, largeErrorTime, slew)
+ControllerSettings lateral_controller(10, 0, 3, 3, 1, 100, 3, 500, 20);
+ControllerSettings angular_controller(2, 0, 10, 3, 1, 100, 3, 500, 0);
+
+
+// ControllerSettings(kP, kI, kD, windup, smallError, smallErrorTime, largeError, largeErrorTime, slew)
+ControllerSettings lateral_controller(10, 0, 3, 3, 1, 100, 3, 500, 20);
+ControllerSettings angular_controller(2, 0, 10, 3, 1, 100, 3, 500, 0);
+
+
+
+
 
 //encoder limits(hard stop)
 const double LIFT_MAX_POS= 3000.0;
@@ -109,16 +143,16 @@ const double TRAY_MAX_POS= 1750.0;
       
             //Intake Control
             if (master.get_digital(DIGITAL_R2)){
-            intakeMotors.move(INTAKE_SPEED);
+            intakeMotor.move(INTAKE_SPEED);
             }else if(master.get_digital(DIGITAL_L2)){
-            intakeMotors.move(-INTAKE_SPEED);
+            intakeMotor.move(-INTAKE_SPEED);
             }else{}
-            intakeMotors.brake();
+            intakeMotor.brake();
         }
 
         //Get Motor Postiions
         double currentLiftPos= intakeLiftMotor.get_position();
-        double currentTrayPos= TrayliftMototr.get_position();
+        double currentTrayPos= trayLiftMotor.get_position();
 
         //Lift Arm
         if (master.get_digital(DIGITAL_R1) && currentLiftPos < LIFT_MAX_POS){
